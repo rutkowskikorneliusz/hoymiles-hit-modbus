@@ -35,6 +35,7 @@ bez chmury.
 10. [Użycie bez Home Assistant (CLI)](#10-użycie-bez-home-assistant-cli)
 11. [Jak to działa w środku](#11-jak-to-działa-w-środku)
 12. [Mapa rejestrów i poprawki](#12-mapa-rejestrów-i-poprawki)
+    - [Dashboard](#dashboard)
 13. [Testy](#13-testy)
 14. [Rozwiązywanie problemów](#14-rozwiązywanie-problemów)
 15. [Licencja](#15-licencja)
@@ -184,6 +185,28 @@ z mapami bitowymi pokazują nazwy aktywnych błędów albo `OK`; rejestry stanu 
 **Sterowanie i narzędzia (kategoria *konfiguracja*)** — ustawienia do zapisu (tylko z
 `allow_writes`), pole skanera i wynik skanu, wynik ostatniego zapisu.
 
+
+### Dashboard
+
+Gotowy panel na samych wbudowanych kartach HA (bez HACS): [`dashboards/hoymiles.yaml`](dashboards/hoymiles.yaml).
+Ustawienia → Panele → **Dodaj panel** → *Nowy panel od zera* → otwórz → ołówek → **⋮ → Edytor kodu YAML** → wklej plik → Zapisz.
+
+| Sekcja | Co pokazuje |
+|---|---|
+| **Teraz** | przepływ energii w jednym zdaniu (PV, dom, bateria ładuje/rozładowuje, sieć pobiera/oddaje), udział własnej energii w zużyciu domu, kafelki PV / dom / pobór / oddawanie, w nagłówku połączenie z siecią i stan falownika |
+| **Bateria** | wskaźnik SOC (czerwony < 20 %, żółty < 40 %), moc ładowania i rozładowania, napięcie, prąd |
+| **Dziś** | energia od północy: PV, dom, pobór, oddanie, do/z baterii; prognoza PV (gdy włączona) |
+| **Wykresy** | moc z 24 h, SOC z 24 h, energia dzienna z 7 dni (słupki) |
+| **Taryfa G13** | bieżąca strefa, cena poboru, godzina zmiany strefy |
+| **Bateria (BMS)** | SOH, pojemność, temperatury ogniw, stan BMS (encje z katalogu) |
+| **Stan i alarmy** | zielony „Brak aktywnych alarmów” albo czerwona lista aktywnych błędów z 6 map bitowych; stan systemu, temperatura radiatora, sprawność, błędy odczytu, limit mocy |
+| **Sterowanie** | tylko przy `allow_writes`: tryb EMS i 12 ustawień, wynik ostatniego zapisu |
+| **Szczegóły** | MPPT i fazy |
+| **Skaner rejestrów** | pole zakresu, wynik i tabela adres / wartość / hex / klucz (❓ = spoza mapy) |
+
+Sekcje *Bateria (BMS)* i *Stan i alarmy* korzystają z encji katalogu, które są domyślnie
+wyłączone — ich lista jest w nagłówku pliku; włącz je raz w ustawieniach urządzenia.
+Wymaga HA 2024.10+. Panel zakłada domyślne `device_id: hoymiles_hit`.
 ---
 
 ## 7. Zapis ustawień i walidacja

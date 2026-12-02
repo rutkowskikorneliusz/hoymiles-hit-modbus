@@ -538,8 +538,7 @@ class Bridge:
                 # te pola nie są w każdym JSON-ie stanu (prognoza liczy się rzadziej) --
                 # bez tego HA logowałby błąd szablonu przy każdej wiadomości
                 cfg["value_template"] = "{{ value_json.%s if value_json.%s is defined else this.state }}" % (key, key)
-            topic = f"{self.a.discovery_prefix}/sensor/{self.a.device_id}/{key}/config"
-            self.client.publish(topic, json.dumps(cfg, ensure_ascii=False), qos=1, retain=True)
+            self._publish_config(f"{self.a.discovery_prefix}/sensor/{self.a.device_id}/{key}/config", cfg)
             n += 1
         # Binary sensor: połączenie z siecią.
         cfg = {
@@ -553,16 +552,23 @@ class Bridge:
             "availability_topic": self.avail_topic,
             "device": self.device_info,
         }
-        self.client.publish(
-            f"{self.a.discovery_prefix}/binary_sensor/{self.a.device_id}/grid_connected/config",
-            json.dumps(cfg, ensure_ascii=False), qos=1, retain=True)
+        self._publish_config(
+            f"{self.a.discovery_prefix}/binary_sensor/{self.a.device_id}/grid_connected/config", cfg)
         n += 1
         for topic, cfg in self._extra_discovery():
-            # pusty payload kasuje encję zostawioną przez inne ustawienie dodatku
-            self.client.publish(topic, json.dumps(cfg, ensure_ascii=False) if cfg else "",
-                                qos=1, retain=True)
+            self._publish_config(topic, cfg)
             n += bool(cfg)
         log.info("opublikowano discovery dla %d encji", n)
+
+    def _publish_config(self, topic, cfg):
+        """Retained discovery config; None/{} kasuje encję zostawioną przez inne ustawienie."""
+        if cfg:
+            # HA >= 2025.10 bierze entity_id z default_entity_id (object_id jest
+            # przestarzałe); oba -- żeby karty z dashboards/ pasowały na każdej wersji
+            component = topic.split("/")[-4]
+            cfg = dict(cfg, default_entity_id=f"{component}.{cfg['object_id']}")
+        self.client.publish(topic, json.dumps(cfg, ensure_ascii=False) if cfg else "",
+                            qos=1, retain=True)
 
     def _entity(self, uid, name, **extra):
         return {"name": name, "unique_id": f"{self.a.device_id}_{uid}",
