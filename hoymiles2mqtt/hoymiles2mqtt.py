@@ -37,13 +37,13 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hoymiles_hit import (  # noqa: E402
     DEFAULT_PORT, DEFAULT_UNIT, KNOWN_SERIAL,
-    ModbusError, ModbusTCP, read_live, read_sunspec, resolve_host,
+    ModbusError, ModbusTCP, probe_serial, read_live, read_sunspec, resolve_host,
 )
 import registers as regmap  # noqa: E402
 from hoymiles_forecast_ha import ForecastWorker, HourlyHistory  # noqa: E402
 from tariff_g13 import TariffG13, ZONE_EVENING, ZONE_MORNING, ZONE_OFFPEAK  # noqa: E402
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 
 try:
     import paho.mqtt.client as mqtt
@@ -681,7 +681,16 @@ def find_inverter(args, stop):
     delay = 15
     while not stop.is_set():
         try:
-            addr = resolve_host(hint, serial=args.serial or None, port=args.port, unit=args.unit,
+            if hint:  # stały adres: tylko ten host, bez skanowania sieci
+                found = probe_serial(hint, args.port, args.unit)
+                if not found:
+                    raise ModbusError(f"{hint}:{args.port} nie odpowiada po Modbus TCP "
+                                      f"(host ustawiony na sztywno, skan wyłączony)")
+                if args.serial and found != args.serial:
+                    raise ModbusError(f"{hint} zgłasza S/N {found}, oczekiwano {args.serial}")
+                log.info("falownik pod %s:%d (S/N %s)", hint, args.port, found)
+                return hint
+            addr = resolve_host(None, serial=args.serial or None, port=args.port, unit=args.unit,
                                 verbose=True)
             log.info("falownik pod %s:%d", addr, args.port)
             return addr

@@ -65,7 +65,7 @@ sensownie, możesz ich użyć w panelu Energia zamiast całkowanych.
 
    | Opcja | Znaczenie |
    | --- | --- |
-   | `host` | `auto` = szukanie po numerze seryjnym (ARP, potem skan podsieci). Jeśli masz rezerwację DHCP dla sticka, wpisz jego IP — start będzie natychmiastowy. |
+   | `host` | `auto` = szukanie po numerze seryjnym (ARP, potem skan podsieci). Jeśli masz rezerwację DHCP dla sticka, wpisz jego IP — wtedy dodatek łączy się tylko z tym adresem (bez skanowania sieci) i przy braku odpowiedzi ponawia próbę co 15 s … 5 min. |
    | `serial` | numer seryjny falownika (S/N z tabliczki albo z dziennika dodatku); gdy podany, znaleziony host jest potwierdzany po S/N. Puste = pierwszy znaleziony falownik SunSpec. |
    | `interval` | co ile sekund odczyt; 10 s to dobry kompromis (stick odpowiada ~1 s na 2 transakcje) |
    | `device_name` | nazwa urządzenia w HA |

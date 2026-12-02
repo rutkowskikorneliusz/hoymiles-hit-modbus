@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.1 — 02.12.2026
+- `host` ustawiony na konkretne IP oznacza tylko ten adres: brak odpowiedzi to ponowna próba z rosnącym odstępem (15 s … 5 min), bez skanowania sieci. Skan zostaje tylko dla `host: auto`.
+
 ## 1.2.0 — 02.12.2026 (rutkowskikorneliusz/hoymiles-hit-modbus)
 - Pełny katalog rejestrów G3 (~340): mapa z `hoymiles-g3-modbus-tcp` 0.4.0 (licznik sieci `1800+`, licznik PV `1850+`, BMS `1900+`, liczniki energii `2000+`, przepływy `2150+`, przegląd i mapy błędów `30000+`, ustawienia FC03) + blok V1.5 `1021–1095` i ładowarka EV `3200–3224` (isjo) + potwierdzone adresy bloku producenta. Encje przez MQTT Discovery, domyślnie wyłączone.
 - Zapis 13 ustawień baterii / EMS (FC16) jako `number` / `select`, opcja `allow_writes` (domyślnie wyłączona). Walidacja: biała lista, zakres, rozdzielczość, `min_soc < max_soc`, progi SOC w oknie min..max, pomijanie zapisu tej samej wartości, limit 10 s na rejestr, odczyt kontrolny, ignorowanie poleceń retained.

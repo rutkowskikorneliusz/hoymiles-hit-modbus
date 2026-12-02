@@ -144,7 +144,7 @@ i zmienne środowiskowe z [§5](#5-opcje-dodatku).
 
 | Opcja | Domyślnie | Zmienna środowiskowa | Znaczenie |
 |---|---|---|---|
-| `host` | `auto` | `HOYMILES_HOST` | IP sticka albo `auto` (szukanie po S/N: ARP, potem skan podsieci) |
+| `host` | `auto` | `HOYMILES_HOST` | IP sticka albo `auto`. Konkretne IP = tylko ten adres, bez skanowania (przy braku odpowiedzi ponawia co 15 s … 5 min). `auto` = szukanie po S/N: ARP, potem skan podsieci |
 | `serial` | puste | `HOYMILES_SERIAL` | S/N falownika do potwierdzenia hosta; puste = pierwszy falownik SunSpec |
 | `interval` | `10` | `POLL_INTERVAL` | co ile sekund odczyt podstawowy (2 transakcje) |
 | `device_name` | `Falownik Hoymiles HIT` | `DEVICE_NAME` | nazwa urządzenia w HA |

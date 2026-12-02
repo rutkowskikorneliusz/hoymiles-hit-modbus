@@ -1,5 +1,5 @@
 name: Hoymiles HIT to MQTT
-version: "1.2.0"
+version: "1.2.1"
 slug: hoymiles2mqtt
 url: https://github.com/rutkowskikorneliusz/hoymiles-hit-modbus
 description: Hoymiles HIT / G3 (Modbus TCP, stick DTS-WL-G3) do MQTT z auto-discovery Home Assistant. Pelna mapa rejestrow, walidowany zapis ustawien baterii/EMS, skaner rejestrow. Prognoza PV i strefy G13.
