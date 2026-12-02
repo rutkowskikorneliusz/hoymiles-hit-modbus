@@ -45,7 +45,7 @@ Kod jest w katalogu [`hoymiles2mqtt/`](hoymiles2mqtt), a to repozytorium jest **
    | `interval` | co ile sekund odczyt (10 s) |
    | `base_topic` | np. `hoymiles` → `hoymiles/state`, `hoymiles/availability` |
    | `forecast` | prognoza PV z Open-Meteo (współrzędne instalacji) |
-   | `tariff_g13` | stawki netto G13 z faktury → sensor ceny poboru |
+   | `tariff` + `tariff_g11` / `tariff_g12` / `tariff_g12w` / `tariff_g13` | wybór taryfy i stawki netto z faktury → sensor ceny poboru |
 
 4. Dobre zachowanie pętli odczytu (sprawdzone w praktyce):
    - błąd odczytu → **nie nadpisuj** stanu w MQTT (HA trzyma ostatnią dobrą wartość),

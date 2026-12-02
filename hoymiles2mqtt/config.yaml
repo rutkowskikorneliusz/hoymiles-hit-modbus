@@ -1,8 +1,8 @@
 name: Hoymiles HIT to MQTT
-version: "1.2.2"
+version: "1.3.0"
 slug: hoymiles2mqtt
 url: https://github.com/rutkowskikorneliusz/hoymiles-hit-modbus
-description: Hoymiles HIT / G3 (Modbus TCP, stick DTS-WL-G3) do MQTT z auto-discovery Home Assistant. Pelna mapa rejestrow, walidowany zapis ustawien baterii/EMS, skaner rejestrow. Prognoza PV i strefy G13.
+description: Hoymiles HIT / G3 (Modbus TCP, stick DTS-WL-G3) do MQTT z auto-discovery Home Assistant. Pelna mapa rejestrow, walidowany zapis ustawien baterii/EMS, skaner rejestrow. Prognoza PV i strefy taryf G11, G12, G12w, G13.
 arch:
   - aarch64
   - amd64
@@ -30,13 +30,32 @@ options:
     enabled: false
     lat: 52.2297
     lon: 21.0122
+  # Taryfa: G11 | G12 | G12w | G13; liczy się tylko blok wybranej taryfy.
+  # Stawki w zł/kWh NETTO = energia (z akcyzą) + sieciowa zmienna + jakościowa + OZE
+  # + kogeneracyjna; VAT dolicza skrypt. To wartości domyślne do zweryfikowania
+  # z fakturą -- wpisz swoje.
+  # G11/G12/G12w: ENEA 2026, stan na 02.12.2026 -- taryfa Enea S.A. (URE
+  # DRE.WRE.4211.51.8.2025.TG, 17.12.2025) + akcyza 0,005 + taryfa Enea Operator
+  # (URE DRE.WRE.4211.52.11.2025.TG, 17.12.2025; jakościowa 0,0332 od 01.02.2026).
+  tariff: G11
+  vat_pct: 23
+  tariff_g11:
+    price: 0.7921
+  tariff_g12:
+    price_peak: 0.9043
+    price_offpeak: 0.4767
+    # strefa nocna, pełne godziny "od-do" po przecinku (Enea Operator: 13-15 i 22-6)
+    offpeak_hours: "13-15,22-6"
+  tariff_g12w:
+    price_peak: 0.9705
+    price_offpeak: 0.4763
+    # strefa pozaszczytowa w dni robocze (Enea Operator: 21-6); weekendy i święta całe
+    offpeak_hours: "21-6"
   tariff_g13:
-    # zł/kWh NETTO (przykład: Tauron G13, 2026) -- wpisz stawki ze swojej faktury:
-    # energia + sieciowa zmienna + jakościowa + OZE + kogeneracyjna; VAT dolicza skrypt
+    # Enea nie ma G13 dla gospodarstw domowych -- przykład: Tauron G13, 2026
     price_morning_peak: 0.7336
     price_evening_peak: 1.2130
     price_offpeak: 0.5069
-    vat_pct: 23
   mqtt_override:
     enabled: false
     host: core-mosquitto
@@ -58,11 +77,24 @@ schema:
     enabled: bool
     lat: float(-90,90)
     lon: float(-180,180)
+  tariff: list(G11|G12|G12w|G13)
+  vat_pct: float(0,50)
+  tariff_g11:
+    price: float(0,10)
+  tariff_g12:
+    price_peak: float(0,10)
+    price_offpeak: float(0,10)
+    offpeak_hours: match(^\d{1,2}-\d{1,2}(,\d{1,2}-\d{1,2})*$)
+  tariff_g12w:
+    price_peak: float(0,10)
+    price_offpeak: float(0,10)
+    offpeak_hours: match(^\d{1,2}-\d{1,2}(,\d{1,2}-\d{1,2})*$)
   tariff_g13:
     price_morning_peak: float(0,10)
     price_evening_peak: float(0,10)
     price_offpeak: float(0,10)
-    vat_pct: float(0,50)
+    # przeniesione do vat_pct (1.3.0); zostaje, żeby zapisane opcje przechodziły walidację
+    vat_pct: float(0,50)?
   mqtt_override:
     enabled: bool
     host: str

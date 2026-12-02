@@ -242,19 +242,21 @@ views:
       - type: grid
         cards:
           - type: heading
-            heading: Taryfa G13
+            heading: Taryfa
             icon: mdi:cash-clock
+          - type: tile
+            entity: sensor.hoymiles_hit_tariff_name
+            name: Taryfa
           - type: tile
             entity: sensor.hoymiles_hit_tariff_zone_label
             name: Strefa
           - type: tile
             entity: sensor.hoymiles_hit_import_price
             name: Cena poboru
+          # G11 ma jedną strefę -- "Zmiana strefy" zostaje wtedy "nieznany"
           - type: tile
             entity: sensor.hoymiles_hit_tariff_zone_until
             name: Zmiana strefy
-            grid_options:
-              columns: full
 
       # ------------------------------------------------------------ BMS (katalog)
       - type: grid

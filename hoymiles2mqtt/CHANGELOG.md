@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0 — 02.12.2026
+- Wybór taryfy: opcja `tariff` = `G11` | `G12` | `G12w` | `G13` (moduł `tariff.py`, dawniej `tariff_g13.py`).
+  - G11: jedna stawka całodobowa (`tariff_g11.price`).
+  - G12: strefa nocna w godzinach `tariff_g12.offpeak_hours` (domyślnie `13-15,22-6`, Enea Operator), reszta dzienna.
+  - G12w: strefa pozaszczytowa w dni robocze w godzinach `tariff_g12w.offpeak_hours` (domyślnie `21-6`, Enea Operator) oraz całe soboty, niedziele i święta ustawowe.
+  - G13: strefy i stawki bez zmian (`tariff_g13`).
+- Domyślne stawki G11 / G12 / G12w: ENEA 2026 (taryfa Enea S.A. + akcyza + taryfa Enea Operator, stan na 02.12.2026) — do zweryfikowania z fakturą. Źródła w README i DOCS. G13 zostaje z przykładem Tauron (Enea nie ma G13 dla gospodarstw domowych).
+- Nowa encja `sensor.hoymiles_hit_tariff_name` („Taryfa”) i `sensor.hoymiles_hit_price_peak` („Cena szczyt (G12, G12w)”). Pozostałe entity_id bez zmian; „Strefa taryfy G13” nazywa się teraz „Strefa taryfy”, etykiety stref zależą od taryfy. Przy G11 `Zmiana strefy o` jest pusta.
+- Dashboardy: sekcja „Taryfa” pokazuje wybraną taryfę i działa dla każdej z czterech.
+- VAT przeniesiony do opcji `vat_pct` (domyślnie 23); `tariff_g13.vat_pct` jest ignorowane (zostaje w schemacie, żeby zapisane opcje przechodziły walidację).
+- `python3 tariff.py` — self-check wyznaczania stref.
+
+**Zmiana zachowania:** domyślna taryfa to **G11**, nie G13. Dodatek nie odróżnia „G13 ustawionej celowo” od dawnej wartości domyślnej, więc po aktualizacji każda instalacja bez opcji `tariff` liczy cenę wg **G11**, także gdy ma zapisany blok `tariff_g13` z własnymi stawkami. Masz G13? Ustaw `tariff: G13` — blok `tariff_g13` działa jak dotąd. To samo poza HA (systemd / CLI): bez `TARIFF=G13` / `--tariff G13` liczy się G11.
+
 ## 1.2.2 — 02.12.2026
 - Rejestr jednosłowowy z wartością `0x7FFF` (brak danych, np. blok BMS `1900+` bez odpowiadającego BMS) trafia do MQTT jako `null` — HA pokazuje „nieznany” zamiast 3276,7 °C / SOH 32767 %.
 

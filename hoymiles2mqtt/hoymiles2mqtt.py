@@ -41,9 +41,11 @@ from hoymiles_hit import (  # noqa: E402
 )
 import registers as regmap  # noqa: E402
 from hoymiles_forecast_ha import ForecastWorker, HourlyHistory  # noqa: E402
-from tariff_g13 import TariffG13, ZONE_EVENING, ZONE_MORNING, ZONE_OFFPEAK  # noqa: E402
+from tariff import (  # noqa: E402
+    DEFAULT_TARIFF, TARIFFS, ZONE_EVENING, ZONE_FLAT, ZONE_MORNING, ZONE_OFFPEAK, ZONE_PEAK, Tariff,
+)
 
-VERSION = "1.2.2"
+VERSION = "1.3.0"
 
 try:
     import paho.mqtt.client as mqtt
@@ -117,7 +119,18 @@ def parse_args(argv=None):
     ap.add_argument("--history-seed", default=env("HISTORY_SEED",
                     os.path.join(os.path.dirname(os.path.abspath(__file__)), "history_seed.json")))
     ap.add_argument("--forecast-cache", default=env("FORECAST_CACHE", "/data/open-meteo-cache.json"))
-    # taryfa G13 (zł/kWh netto, suma składników zmiennych z faktury)
+    # taryfa (zł/kWh netto, suma składników zmiennych z faktury)
+    ap.add_argument("--tariff", choices=TARIFFS, default=env("TARIFF", DEFAULT_TARIFF))
+    ap.add_argument("--price-g11", type=float, default=env("G11_PRICE", None, float))
+    ap.add_argument("--price-g12-peak", type=float, default=env("G12_PRICE_PEAK", None, float))
+    ap.add_argument("--price-g12-offpeak", type=float, default=env("G12_PRICE_OFFPEAK", None, float))
+    ap.add_argument("--g12-offpeak-hours", default=env("G12_OFFPEAK_HOURS", None),
+                    help="tańsze godziny G12, np. 13-15,22-6")
+    ap.add_argument("--price-g12w-peak", type=float, default=env("G12W_PRICE_PEAK", None, float))
+    ap.add_argument("--price-g12w-offpeak", type=float, default=env("G12W_PRICE_OFFPEAK", None, float))
+    ap.add_argument("--g12w-offpeak-hours", default=env("G12W_OFFPEAK_HOURS", None),
+                    help="tańsze godziny G12w w dni robocze (weekendy i święta całe tańsze)")
+    # G13
     ap.add_argument("--price-morning", type=float, default=env("PRICE_MORNING_PEAK", None, float))
     ap.add_argument("--price-evening", type=float, default=env("PRICE_EVENING_PEAK", None, float))
     ap.add_argument("--price-offpeak", type=float, default=env("PRICE_OFFPEAK", None, float))
@@ -202,10 +215,12 @@ SENSORS = [
     ("power_limit_pct",   "Limit mocy",          None, "%", "measurement", "mdi:speedometer", "diagnostic"),
     ("inverter_host",     "Adres falownika",     None, None, None, "mdi:ip-network", "diagnostic"),
     ("poll_errors",       "Błędy odczytu z rzędu", None, None, "measurement", "mdi:alert-circle-outline", "diagnostic"),
-    # --- taryfa G13 ---
-    ("tariff_zone_label", "Strefa taryfy G13",   None, None, None, "mdi:clock-outline", None),
+    # --- taryfa (G11 / G12 / G12w / G13) ---
+    ("tariff_name",       "Taryfa",              None, None, None, "mdi:cash-clock", None),
+    ("tariff_zone_label", "Strefa taryfy",       None, None, None, "mdi:clock-outline", None),
     ("import_price",      "Cena poboru",         None, "PLN/kWh", "measurement", "mdi:cash", None),
     ("tariff_zone_until", "Zmiana strefy o",     "timestamp", None, None, "mdi:clock-end", "diagnostic"),
+    ("price_peak",         "Cena szczyt (G12, G12w)",     None, "PLN/kWh", None, "mdi:cash", "diagnostic"),
     ("price_morning_peak", "Cena szczyt przedpołudniowy", None, "PLN/kWh", None, "mdi:cash", "diagnostic"),
     ("price_evening_peak", "Cena szczyt popołudniowy",    None, "PLN/kWh", None, "mdi:cash", "diagnostic"),
     ("price_offpeak",      "Cena pozaszczyt",             None, "PLN/kWh", None, "mdi:cash", "diagnostic"),
@@ -714,11 +729,14 @@ def run(args):
 
     bridge.connect()
 
-    tariff = TariffG13(
-        {ZONE_MORNING: args.price_morning, ZONE_EVENING: args.price_evening, ZONE_OFFPEAK: args.price_offpeak},
-        vat_pct=args.vat)
-    log.info("taryfa G13: %.3f / %.3f / %.3f zł/kWh brutto (przedpoł. / popoł. / pozaszczyt)",
-             tariff.gross(ZONE_MORNING), tariff.gross(ZONE_EVENING), tariff.gross(ZONE_OFFPEAK))
+    tariff = Tariff(args.tariff, {
+        "G11": {ZONE_FLAT: args.price_g11},
+        "G12": {ZONE_PEAK: args.price_g12_peak, ZONE_OFFPEAK: args.price_g12_offpeak},
+        "G12w": {ZONE_PEAK: args.price_g12w_peak, ZONE_OFFPEAK: args.price_g12w_offpeak},
+        "G13": {ZONE_MORNING: args.price_morning, ZONE_EVENING: args.price_evening, ZONE_OFFPEAK: args.price_offpeak},
+    }[args.tariff], vat_pct=args.vat,
+        offpeak_hours={"G12": args.g12_offpeak_hours, "G12w": args.g12w_offpeak_hours}.get(args.tariff))
+    log.info("taryfa %s (zł/kWh brutto): %s", tariff.name, tariff.describe())
 
     history = None
     forecast_state = {}   # płaskie pola do JSON-a stanu; wypełnia wątek prognozy

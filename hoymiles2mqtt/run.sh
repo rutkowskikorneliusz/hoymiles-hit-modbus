@@ -20,12 +20,21 @@ export FORECAST_ENABLED="$(bashio::config 'forecast.enabled')"
 export FORECAST_LAT="$(bashio::config 'forecast.lat')"
 export FORECAST_LON="$(bashio::config 'forecast.lon')"
 
+export TARIFF="$(bashio::config 'tariff')"
+export VAT_PCT="$(bashio::config 'vat_pct')"
+export G11_PRICE="$(bashio::config 'tariff_g11.price')"
+export G12_PRICE_PEAK="$(bashio::config 'tariff_g12.price_peak')"
+export G12_PRICE_OFFPEAK="$(bashio::config 'tariff_g12.price_offpeak')"
+export G12_OFFPEAK_HOURS="$(bashio::config 'tariff_g12.offpeak_hours')"
+export G12W_PRICE_PEAK="$(bashio::config 'tariff_g12w.price_peak')"
+export G12W_PRICE_OFFPEAK="$(bashio::config 'tariff_g12w.price_offpeak')"
+export G12W_OFFPEAK_HOURS="$(bashio::config 'tariff_g12w.offpeak_hours')"
 export PRICE_MORNING_PEAK="$(bashio::config 'tariff_g13.price_morning_peak')"
 export PRICE_EVENING_PEAK="$(bashio::config 'tariff_g13.price_evening_peak')"
 export PRICE_OFFPEAK="$(bashio::config 'tariff_g13.price_offpeak')"
-export VAT_PCT="$(bashio::config 'tariff_g13.vat_pct')"
+bashio::log.info "Taryfa: ${TARIFF} (zmiana w opcji 'tariff'; stawki w bloku tariff_$(echo "${TARIFF}" | tr 'A-Z' 'a-z'))"
 
-# Strefy G13 i klucze historii godzinowej zależą od czasu lokalnego; Supervisor
+# Strefy taryf i klucze historii godzinowej zależą od czasu lokalnego; Supervisor
 # podaje TZ, ale bez tzdata w obrazie Python i tak liczyłby w UTC.
 export TZ="${TZ:-Europe/Warsaw}"
 

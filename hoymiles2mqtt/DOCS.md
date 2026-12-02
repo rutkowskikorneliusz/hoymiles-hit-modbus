@@ -23,7 +23,7 @@ Pełna dokumentacja i źródła: [README](https://github.com/rutkowskikorneliusz
 | `hoymiles_g3_catalog.py` | katalog z `hoymiles-g3-modbus-tcp` 0.4.0 (MIT), bez zmian |
 | `test_registers.py` | self-check na atrapie sticka: `python3 test_registers.py` |
 | `hoymiles_forecast_ha.py` | prognoza PV: Open-Meteo + kalibracja na realnej produkcji; historia godzinowa w `/data` |
-| `tariff_g13.py` | strefy G13 (dni robocze, święta, lato/zima) i cena poboru brutto ze stawek w opcjach |
+| `tariff.py` | strefy G11 / G12 / G12w / G13 (dni robocze, święta, lato/zima) i cena poboru brutto ze stawek w opcjach; `python3 tariff.py` = self-check |
 | `config.yaml` | metadane i opcje dodatku HA |
 | `Dockerfile`, `build.yaml`, `run.sh` | obraz dodatku (obraz bazowy per architektura), jego start (pobiera dane Mosquitto z Supervisora) |
 | `hoymiles2mqtt.service` | alternatywa: unit systemd, gdy chcesz to uruchamiać na zwykłym Linuksie |
@@ -75,6 +75,9 @@ sensownie, możesz ich użyć w panelu Energia zamiast całkowanych.
    | `registers_every` | 6 = przy `interval: 10` katalog co minutę (~18 transakcji) |
    | `registers_enabled_by_default` | `false` = encje katalogu wyłączone, włączasz wybrane w HA |
    | `allow_writes` | `false`. `true` = encje `number`/`select` dla 13 ustawień baterii / EMS (walidacja: zakres, rozdzielczość, min_soc < max_soc, odczyt kontrolny) |
+   | `tariff` | taryfa: `G11` (domyślnie), `G12`, `G12w`, `G13` — patrz krok 8 |
+   | `vat_pct` | VAT doliczany do stawek netto (23) |
+   | `tariff_g11`, `tariff_g12`, `tariff_g12w`, `tariff_g13` | stawki netto zł/kWh z faktury dla każdej taryfy (liczy się blok wybranej); w G12 / G12w także `offpeak_hours` — godziny tańszej strefy, np. `13-15,22-6`. Domyślnie ENEA 2026 (G13: przykład Tauron) — do zweryfikowania z fakturą |
    | `mqtt_override` | zostaw `enabled: false` — dane brokera przychodzą z Supervisora. Włącz tylko, gdy broker jest poza HA. |
 
 4. Zakładka **Informacje**: włącz **Uruchamiaj przy starcie** i **Watchdog**, kliknij **Uruchom**.
@@ -191,21 +194,44 @@ nabiera trafności po kilku słonecznych dniach. Odświeża co 30 min i publikuj
 `hoymiles/forecast` oraz jako sensory: `Prognoza PV dziś`, `Prognoza PV do końca dnia`,
 `Prognoza PV jutro`, `Prognoza nadwyżki dziś`, `Okno nadwyżki dziś` (+ kalibracja i R² w diagnostyce).
 
-## Krok 8 — koszty (G13) i przychód z net-billingu (RCE)
+## Krok 8 — koszty (taryfa G11 / G12 / G12w / G13) i przychód z net-billingu (RCE)
 
-**Pobór.** Dodatek publikuje `Cena poboru` (zł/kWh brutto) zależną od strefy
-G13 i `Strefa taryfy G13`. Stawki w opcjach dodatku (`tariff_g13`) to suma
-składników zmiennych netto z faktury — domyślne wartości to przykład (Tauron G13, 2026):
+**Pobór.** Opcja `tariff` wybiera taryfę (`G11` domyślnie, `G12`, `G12w`, `G13`); liczą się
+tylko stawki z bloku tej taryfy (`tariff_g11`, `tariff_g12`, `tariff_g12w`, `tariff_g13`).
+Dodatek publikuje `Taryfa`, `Strefa taryfy`, `Cena poboru` (zł/kWh brutto) i `Zmiana strefy o`
+(przy G11 pusta — jedna strefa). Stawka = suma składników zmiennych **netto** za kWh
+(energia z akcyzą + sieciowa zmienna + jakościowa + OZE + kogeneracyjna), VAT (`vat_pct`)
+dolicza dodatek. Opłaty stałe (handlowa, mocowa, abonament, sieciowa stała) nie zależą od
+zużycia i nie są w cenie za kWh.
 
-| Strefa | Godziny (dni robocze) | netto zł/kWh | brutto |
-| --- | --- | --- | --- |
-| szczyt przedpołudniowy | 7–13 | 0,7336 | **0,902** |
-| szczyt popołudniowy | 19–22 (IV–IX) / 16–21 (X–III) | 1,2130 | **1,492** |
-| pozostałe godziny | reszta + soboty, niedziele, święta | 0,5069 | **0,624** |
+Domyślne stawki G11 / G12 / G12w: **ENEA 2026, stan na 02.12.2026 — do zweryfikowania
+z fakturą** (zł/kWh netto; wspólne: akcyza 0,0050 + jakościowa 0,0332 od 01.02.2026 +
+OZE 0,0073 + kogeneracyjna 0,0030 = 0,0485):
 
-Opłaty stałe (handlowa 25,61 + mocowa 10,31 + abonament 4,56 + przesyłowa
-stała 10,86 = 51,34 netto → **63,15 zł/mies.**) nie zależą od zużycia i nie są
-w cenie za kWh. Wpisz stawki ze swojej faktury i aktualizuj je po zmianie cennika.
+| Taryfa / strefa | Godziny | energia | dystrybucja zmienna | netto | brutto |
+| --- | --- | --- | --- | --- | --- |
+| G11 całodobowa | cała doba | 0,4980 | 0,2456 | 0,7921 | **0,974** |
+| G12 dzienna | reszta doby | 0,5779 | 0,2779 | 0,9043 | **1,112** |
+| G12 nocna | 13–15, 22–6, każdy dzień | 0,3369 | 0,0913 | 0,4767 | **0,586** |
+| G12w szczytowa | dni robocze 6–21 | 0,6518 | 0,2702 | 0,9705 | **1,194** |
+| G12w pozaszczytowa | dni robocze 21–6 + soboty, niedziele, święta | 0,3465 | 0,0813 | 0,4763 | **0,586** |
+
+Źródła: energia — [taryfa Enea S.A. dla grupy G](https://www.enea.pl/media/6583/taryfa-energii-elektrycznej-dla-odbiorcow-w-grupie-taryfowej-g-od-01012026-r.pdf),
+pkt 5 (decyzja URE DRE.WRE.4211.51.8.2025.TG z 17.12.2025, od 01.01.2026; ceny bez VAT
+i akcyzy, zmiana taryfy z 17.11.2026 nie zmieniła cen za kWh); dystrybucja —
+[wyciąg z taryfy Enea Operator](https://www.operator.enea.pl/media/3988/enea-operatorwyciag-z-taryfy01022026-31122026pdf.pdf),
+pkt 7.2, 7.7–7.9 (decyzja URE DRE.WRE.4211.52.11.2025.TG z 17.12.2025); strefy — pkt 2.2.5
+(G12w) i 2.2.7 (G12: taryfa podaje tylko okna 8 h w 22–7 i 2 h w 13–17, godziny 13–15 i 22–6
+z FAQ Enea Operator). Inny OSD ma inne godziny — ustaw `offpeak_hours` (np. `13-15,22-6`).
+
+Enea Operator: liczniki niezsynchronizowane z czasem letnim chodzą cały rok wg czasu
+zimowego (pkt 2.2.12) — latem strefy na zegarze przesuwają się wtedy o +1 h. Sprawdź
+na liczniku / fakturze i w razie potrzeby przesuń `offpeak_hours`.
+
+**G13** (`tariff_g13`, strefy jak dotychczas): szczyt przedpołudniowy 7–13, popołudniowy
+19–22 (IV–IX) / 16–21 (X–III) w dni robocze, reszta + weekendy i święta to pozostałe godziny.
+Enea nie ma G13 dla gospodarstw domowych (tylko G13active), więc domyślne stawki to dalej
+przykład Tauron G13 2026: 0,7336 / 1,2130 / 0,5069 netto → **0,902 / 1,492 / 0,624** brutto.
 
 W **Ustawienia → Panele → Energia → Sieć elektryczna → ołówek** →
 „Śledzenie kosztów” → **Użyj encji z bieżącą ceną** → `sensor.hoymiles_hit_import_price`.
@@ -239,7 +265,7 @@ Broker musi być osiągalny z zewnątrz, czyli port 1883 na `homeassistant.local
 Linux, systemd (plik `hoymiles2mqtt.service` jest w tym katalogu):
 
 ```
-sudo mkdir -p /opt/hoymiles2mqtt && sudo cp hoymiles2mqtt.py hoymiles_hit.py registers.py hoymiles_g3_catalog.py hoymiles_forecast_ha.py tariff_g13.py /opt/hoymiles2mqtt/
+sudo mkdir -p /opt/hoymiles2mqtt && sudo cp hoymiles2mqtt.py hoymiles_hit.py registers.py hoymiles_g3_catalog.py hoymiles_forecast_ha.py tariff.py /opt/hoymiles2mqtt/
 sudo cp hoymiles2mqtt.service /etc/systemd/system/
 sudo nano /etc/systemd/system/hoymiles2mqtt.service     # wpisz MQTT_HOST / MQTT_USER / MQTT_PASSWORD
 sudo systemctl daemon-reload

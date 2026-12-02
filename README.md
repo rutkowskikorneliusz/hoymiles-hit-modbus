@@ -12,7 +12,7 @@ bez chmury.
 - **Skaner rejestrów:** wpisujesz zakres w HA (np. `3:4103-4200`), dodatek czyta go
   i pokazuje, co odpowiada i czego nie ma jeszcze w mapie.
 - Do tego (z projektu bazowego): liczniki kWh do panelu **Energia**, prognoza PV
-  (Open-Meteo + kalibracja), strefy i ceny taryfy **G13**, automatyczne odnajdywanie
+  (Open-Meteo + kalibracja), strefy i ceny taryfy **G11 / G12 / G12w / G13**, automatyczne odnajdywanie
   sticka po zmianie adresu IP.
 
 > **EN:** Home Assistant add-on for Hoymiles HIT / G3 hybrid inverters over Modbus TCP
@@ -155,8 +155,22 @@ i zmienne środowiskowe z [§5](#5-opcje-dodatku).
 | `registers_enabled_by_default` | `false` | `REGISTERS_ENABLED_BY_DEFAULT` | encje katalogu od razu włączone; domyślnie są wyłączone i włączasz tylko te, które chcesz |
 | `allow_writes` | `false` | `ALLOW_WRITES` | encje `number`/`select` do zmiany ustawień (wymaga `extended_registers`) |
 | `forecast.*` | wyłączone | `FORECAST_*` | prognoza PV (szerokość/długość geogr.) |
-| `tariff_g13.*` | stawki Tauron 2026 | `PRICE_*`, `VAT_PCT` | ceny netto stref G13 z faktury |
+| `tariff` | `G11` | `TARIFF` | taryfa: `G11`, `G12`, `G12w` albo `G13` |
+| `vat_pct` | `23` | `VAT_PCT` | VAT doliczany do stawek netto |
+| `tariff_g11.price` | `0.7921` (Enea 2026) | `G11_PRICE` | stawka netto całodobowa |
+| `tariff_g12.*` | `0.9043` / `0.4767`, `13-15,22-6` (Enea 2026) | `G12_PRICE_PEAK`, `G12_PRICE_OFFPEAK`, `G12_OFFPEAK_HOURS` | stawki netto strefy dziennej / nocnej i godziny strefy nocnej |
+| `tariff_g12w.*` | `0.9705` / `0.4763`, `21-6` (Enea 2026) | `G12W_PRICE_PEAK`, `G12W_PRICE_OFFPEAK`, `G12W_OFFPEAK_HOURS` | jak G12; godziny pozaszczytowe w dni robocze, soboty, niedziele i święta całe pozaszczytowe |
+| `tariff_g13.*` | stawki Tauron 2026 | `PRICE_MORNING_PEAK`, `PRICE_EVENING_PEAK`, `PRICE_OFFPEAK` | ceny netto stref G13 z faktury (Enea nie ma G13 dla gospodarstw) |
 | `mqtt_override.*` | wyłączone | `MQTT_*` | własny broker zamiast Mosquitto z Supervisora |
+
+Stawki taryf to suma składników **zmiennych netto** za kWh (energia z akcyzą + sieciowa
+zmienna + jakościowa + OZE + kogeneracyjna); VAT dolicza dodatek. Domyślne G11 / G12 / G12w
+to **ENEA 2026, stan na 02.12.2026** — wartości do zweryfikowania z fakturą:
+energia z [taryfy Enea S.A. dla grupy G](https://www.enea.pl/media/6583/taryfa-energii-elektrycznej-dla-odbiorcow-w-grupie-taryfowej-g-od-01012026-r.pdf)
+(decyzja URE DRE.WRE.4211.51.8.2025.TG z 17.12.2025) + akcyza 0,005 zł/kWh,
+dystrybucja z [taryfy Enea Operator](https://www.operator.enea.pl/media/3988/enea-operatorwyciag-z-taryfy01022026-31122026pdf.pdf)
+(decyzja URE DRE.WRE.4211.52.11.2025.TG z 17.12.2025, pkt 7.2 i 7.7–7.9). Szczegóły
+i godziny stref: [`hoymiles2mqtt/DOCS.md`](hoymiles2mqtt/DOCS.md), krok 8.
 
 ---
 
@@ -167,7 +181,7 @@ Wszystko jest jednym urządzeniem. Trzy grupy encji:
 **Podstawowe (zawsze, co `interval`)** — z bloku producenta i SunSpec: moc PV i per MPPT,
 napięcia/prądy MPPT, moc/napięcie/prąd faz AC, zużycie domu per faza, moc sieci
 (wyliczona: AC − dom), bateria (SOC, moc, ładowanie/rozładowanie, **napięcie, prąd**),
-temperatury, stan falownika, limit mocy, liczniki kWh (całkowane), prognoza, G13.
+temperatury, stan falownika, limit mocy, liczniki kWh (całkowane), prognoza, taryfa (G11 / G12 / G12w / G13).
 
 **Katalog rejestrów (co `registers_every` cykli)** — każdy rejestr z mapy jako
 osobny sensor w kategorii *diagnostyka*, nazwany `Etykieta [adres]` (ustawienia:
@@ -205,7 +219,7 @@ Ustawienia → Panele → **Dodaj panel** → *Nowy panel od zera* → otwórz �
 | **Bateria** | wskaźnik SOC (czerwony < 20 %, żółty < 40 %), moc ładowania i rozładowania, napięcie, prąd |
 | **Dziś** | energia od północy: PV, dom, pobór, oddanie, do/z baterii; prognoza PV (gdy włączona) |
 | **Wykresy** | moc z 24 h, SOC z 24 h, energia dzienna z 7 dni (słupki) |
-| **Taryfa G13** | bieżąca strefa, cena poboru, godzina zmiany strefy |
+| **Taryfa** | wybrana taryfa, bieżąca strefa, cena poboru, godzina zmiany strefy |
 | **Bateria (BMS)** | SOH, pojemność, temperatury ogniw, stan BMS (encje z katalogu) |
 | **Stan i alarmy** | zielony „Brak aktywnych alarmów” albo czerwona lista aktywnych błędów z 6 map bitowych; stan systemu, temperatura radiatora, sprawność, błędy odczytu, limit mocy |
 | **Sterowanie** | tylko przy `allow_writes`: tryb EMS i 12 ustawień, wynik ostatniego zapisu |
@@ -273,7 +287,7 @@ Wynik każdej próby trafia do encji **„Ostatni zapis ustawień”** (stan: `m
 `... rejected (powód)` albo `... failed (błąd Modbus)`; atrybuty: poprzednia wartość,
 adres, czas) i do dziennika dodatku.
 
-Przykład automatyzacji (tańsza strefa G13 → ładuj z sieci):
+Przykład automatyzacji (tańsza strefa taryfy → ładuj z sieci):
 
 ```yaml
 action: number.set_value
@@ -369,7 +383,7 @@ python3 hoymiles2mqtt.py --once   # jeden odczyt, JSON, bez MQTT
 | [`hoymiles2mqtt/registers.py`](hoymiles2mqtt/registers.py) | katalog = mapa G3 + poprawki + dodatki V1.5 i strzempa; plan odczytu, dekodowanie, walidacja zapisu, skaner |
 | [`hoymiles2mqtt/hoymiles_g3_catalog.py`](hoymiles2mqtt/hoymiles_g3_catalog.py) | katalog z `hoymiles-g3-modbus-tcp` 0.4.0, bez zmian |
 | [`hoymiles2mqtt/hoymiles2mqtt.py`](hoymiles2mqtt/hoymiles2mqtt.py) | most MQTT: discovery, stan, liczniki kWh, polecenia z HA |
-| [`hoymiles2mqtt/hoymiles_forecast_ha.py`](hoymiles2mqtt/hoymiles_forecast_ha.py), [`tariff_g13.py`](hoymiles2mqtt/tariff_g13.py) | prognoza PV, taryfa G13 |
+| [`hoymiles2mqtt/hoymiles_forecast_ha.py`](hoymiles2mqtt/hoymiles_forecast_ha.py), [`tariff.py`](hoymiles2mqtt/tariff.py) | prognoza PV, taryfy G11 / G12 / G12w / G13 |
 | [`hoymiles2mqtt/test_registers.py`](hoymiles2mqtt/test_registers.py) | self-check na atrapie sticka |
 
 Najważniejsze decyzje:
