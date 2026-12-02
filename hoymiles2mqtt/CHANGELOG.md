@@ -7,7 +7,7 @@
 - Poprawki mapy: napięcie baterii z `46` (było `0x3A` = szyna DC), nowa encja prąd baterii (`48–49`), szyna DC `58–60` w `live.dc_bus`, moc baterii jako `s32`.
 - CLI: `--registers`, `--scan`, `--set KEY=VALUE --allow-writes`.
 - `test_registers.py` — self-check na atrapie sticka.
-- Gotowy dashboard `dashboards/hoymiles.yaml` (wbudowane karty HA). Discovery publikuje też `default_entity_id`, żeby entity_id były stałe na HA ≥ 2025.10.
+- Gotowy dashboard `dashboards/hoymiles.yaml` (wbudowane karty HA) i wariant `dashboards/hoymiles-power-flow.yaml` z Power Flow Card Plus (HACS). Discovery publikuje też `default_entity_id`, żeby entity_id były stałe na HA ≥ 2025.10.
 
 ## 1.1.6 — 27.11.2026
 - Pierwsza publiczna wersja w repozytorium dodatków (`repository.yaml`).

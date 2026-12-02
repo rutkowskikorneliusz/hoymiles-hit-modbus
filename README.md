@@ -207,6 +207,13 @@ Ustawienia → Panele → **Dodaj panel** → *Nowy panel od zera* → otwórz �
 Sekcje *Bateria (BMS)* i *Stan i alarmy* korzystają z encji katalogu, które są domyślnie
 wyłączone — ich lista jest w nagłówku pliku; włącz je raz w ustawieniach urządzenia.
 Wymaga HA 2024.10+. Panel zakłada domyślne `device_id: hoymiles_hit`.
+
+**Wariant z animowanym przepływem energii:** [`dashboards/hoymiles-power-flow.yaml`](dashboards/hoymiles-power-flow.yaml)
+— to samo, ale sekcja *Teraz* to karta [Power Flow Card Plus](https://github.com/flixlix/power-flow-card-plus)
+(PV → dom / bateria / sieć z animowanymi strzałkami, SOC baterii w kółku, cena poboru przy sieci,
+prognoza przy PV) plus udział własnej energii. Wymaga HACS: **HACS → szukaj „Power Flow Card Plus”
+→ Pobierz → odśwież przeglądarkę**, potem wklej plik jak wyżej. Karta dostaje osobne encje
+pobór/oddawanie i ładowanie/rozładowanie, więc kierunki nie zależą od konwencji znaku.
 ---
 
 ## 7. Zapis ustawień i walidacja

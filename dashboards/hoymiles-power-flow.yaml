@@ -1,0 +1,449 @@
+# Dashboard "Falownik" dla hoymiles2mqtt -- wariant z animowanym przepływem
+# energii. Różni się od hoymiles.yaml tylko sekcją "Teraz".
+#
+# Wymaga karty Power Flow Card Plus z HACS: HACS -> szukaj "Power Flow Card
+# Plus" -> Pobierz -> odśwież przeglądarkę (Ctrl+F5). Bez niej sekcja "Teraz"
+# pokaże błąd "Custom element doesn't exist".
+#
+# Instalacja: Ustawienia -> Panele -> Dodaj panel -> "Nowy panel od zera" ->
+# otwórz go -> ołówek (Edytuj) -> menu ⋮ -> "Edytor kodu YAML" -> wklej cały
+# plik -> Zapisz.
+#
+# Wymaga HA 2024.10+ (widok "sections", karta "heading"). Zakłada domyślne
+# device_id "hoymiles_hit"; przy innym zamień prefiks encji.
+#
+# Sekcje "Bateria (BMS)" i "Alarmy" używają encji z katalogu, które dodatek
+# tworzy WYŁĄCZONE. Włącz je raz (urządzenie -> encje -> Włącz):
+#   sensor.hoymiles_hit_reg_battery_soh, _reg_batt_max_cell_temp,
+#   _reg_batt_min_cell_temp, _reg_battery_capacity, _reg_bat_work_status,
+#   _reg_system_workstatus, _reg_battery_faults, _reg_dsp_pwr_faults,
+#   _reg_dsp_safety_faults, _reg_arm_comm_faults, _reg_arm_periph_faults,
+#   _reg_arm_system_faults
+# Sekcja "Sterowanie" pokazuje się tylko przy allow_writes: true.
+
+title: Falownik
+views:
+  - title: Falownik
+    path: falownik-flow
+    icon: mdi:solar-power-variant
+    type: sections
+    max_columns: 4
+    sections:
+
+      # ------------------------------------------------------------ teraz
+      - type: grid
+        cards:
+          - type: heading
+            heading: Teraz
+            icon: mdi:flash
+            badges:
+              - type: entity
+                entity: binary_sensor.hoymiles_hit_grid_connected
+              - type: entity
+                entity: sensor.hoymiles_hit_inverter_state
+          # Przepływ energii -- karta z HACS (flixlix/power-flow-card-plus).
+          # Rozdzielone encje (pobór/oddawanie, ładowanie/rozładowanie) zamiast
+          # jednej ze znakiem: dodatek liczy sieć jako + oddawanie, a karta
+          # domyślnie odwrotnie -- tak nie ma co pomylić.
+          - type: custom:power-flow-card-plus
+            grid_options:
+              columns: full
+            watt_threshold: 1000
+            w_decimals: 0
+            kw_decimals: 2
+            clickable_entities: true
+            use_new_flow_rate_model: true
+            min_flow_rate: 0.75
+            max_flow_rate: 6
+            entities:
+              solar:
+                entity: sensor.hoymiles_hit_pv_power
+                name: PV
+                display_zero_state: true
+                # prognoza do końca dnia; przy wyłączonej prognozie usuń ten blok
+                secondary_info:
+                  entity: sensor.hoymiles_hit_forecast_remaining_kwh
+                  unit_of_measurement: kWh
+                  decimals: 1
+              grid:
+                name: Sieć
+                entity:
+                  consumption: sensor.hoymiles_hit_grid_import_power
+                  production: sensor.hoymiles_hit_grid_export_power
+                display_state: one_way_no_zero
+                color_circle: true
+                secondary_info:
+                  entity: sensor.hoymiles_hit_import_price
+                  unit_of_measurement: zł/kWh
+                  decimals: 2
+              battery:
+                name: Bateria
+                entity:
+                  consumption: sensor.hoymiles_hit_battery_discharge_power
+                  production: sensor.hoymiles_hit_battery_charge_power
+                state_of_charge: sensor.hoymiles_hit_battery_soc
+                display_state: one_way_no_zero
+                color_circle: true
+              home:
+                name: Dom
+                entity: sensor.hoymiles_hit_load_power
+          - type: markdown
+            text_only: true
+            content: |
+              {% set load = states('sensor.hoymiles_hit_load_power') | float(0) %}
+              {% set imp = states('sensor.hoymiles_hit_grid_import_power') | float(0) %}
+              Dom z własnej energii: **{{ ((100 * (1 - imp / load)) | round(0) | int) if load > 50 else 100 }} %**
+
+      # ------------------------------------------------------------ bateria
+      - type: grid
+        cards:
+          - type: heading
+            heading: Bateria
+            icon: mdi:home-battery
+          - type: gauge
+            entity: sensor.hoymiles_hit_battery_soc
+            name: Naładowanie
+            min: 0
+            max: 100
+            needle: true
+            severity:
+              red: 0
+              yellow: 20
+              green: 40
+          - type: tile
+            entity: sensor.hoymiles_hit_battery_charge_power
+            name: Ładowanie
+            color: green
+          - type: tile
+            entity: sensor.hoymiles_hit_battery_discharge_power
+            name: Rozładowanie
+            color: orange
+          - type: tile
+            entity: sensor.hoymiles_hit_battery_voltage
+            name: Napięcie
+          - type: tile
+            entity: sensor.hoymiles_hit_battery_current
+            name: Prąd
+
+      # ------------------------------------------------------------ dziś
+      - type: grid
+        cards:
+          - type: heading
+            heading: Dziś
+            icon: mdi:calendar-today
+          - type: statistic
+            entity: sensor.hoymiles_hit_pv_energy
+            name: PV
+            period:
+              calendar:
+                period: day
+            stat_type: change
+          - type: statistic
+            entity: sensor.hoymiles_hit_load_energy
+            name: Dom
+            period:
+              calendar:
+                period: day
+            stat_type: change
+          - type: statistic
+            entity: sensor.hoymiles_hit_grid_import_energy
+            name: Pobrane z sieci
+            period:
+              calendar:
+                period: day
+            stat_type: change
+          - type: statistic
+            entity: sensor.hoymiles_hit_grid_export_energy
+            name: Oddane do sieci
+            period:
+              calendar:
+                period: day
+            stat_type: change
+          - type: statistic
+            entity: sensor.hoymiles_hit_battery_charge_energy
+            name: Do baterii
+            period:
+              calendar:
+                period: day
+            stat_type: change
+          - type: statistic
+            entity: sensor.hoymiles_hit_battery_discharge_energy
+            name: Z baterii
+            period:
+              calendar:
+                period: day
+            stat_type: change
+          - type: tile
+            entity: sensor.hoymiles_hit_forecast_remaining_kwh
+            name: Prognoza do końca dnia
+            color: amber
+            visibility:
+              - condition: state
+                entity: sensor.hoymiles_hit_forecast_remaining_kwh
+                state_not: unavailable
+          - type: tile
+            entity: sensor.hoymiles_hit_forecast_tomorrow_kwh
+            name: Prognoza jutro
+            color: amber
+            visibility:
+              - condition: state
+                entity: sensor.hoymiles_hit_forecast_tomorrow_kwh
+                state_not: unavailable
+
+      # ------------------------------------------------------------ wykresy
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Wykresy
+            icon: mdi:chart-line
+          - type: history-graph
+            title: Moc — ostatnie 24 h
+            hours_to_show: 24
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.hoymiles_hit_pv_power
+                name: PV
+              - entity: sensor.hoymiles_hit_load_power
+                name: Dom
+              - entity: sensor.hoymiles_hit_grid_power
+                name: Sieć (+ oddawanie)
+              - entity: sensor.hoymiles_hit_battery_power
+                name: Bateria (+ rozładowanie)
+          - type: history-graph
+            title: Bateria — ostatnie 24 h
+            hours_to_show: 24
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.hoymiles_hit_battery_soc
+                name: SOC
+          - type: statistics-graph
+            title: Energia — ostatnie 7 dni
+            chart_type: bar
+            period: day
+            days_to_show: 7
+            stat_types:
+              - change
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.hoymiles_hit_pv_energy
+                name: PV
+              - entity: sensor.hoymiles_hit_load_energy
+                name: Dom
+              - entity: sensor.hoymiles_hit_grid_import_energy
+                name: Pobór
+              - entity: sensor.hoymiles_hit_grid_export_energy
+                name: Oddanie
+
+      # ------------------------------------------------------------ taryfa
+      - type: grid
+        cards:
+          - type: heading
+            heading: Taryfa G13
+            icon: mdi:cash-clock
+          - type: tile
+            entity: sensor.hoymiles_hit_tariff_zone_label
+            name: Strefa
+          - type: tile
+            entity: sensor.hoymiles_hit_import_price
+            name: Cena poboru
+          - type: tile
+            entity: sensor.hoymiles_hit_tariff_zone_until
+            name: Zmiana strefy
+            grid_options:
+              columns: full
+
+      # ------------------------------------------------------------ BMS (katalog)
+      - type: grid
+        cards:
+          - type: heading
+            heading: Bateria (BMS)
+            icon: mdi:battery-heart-variant
+          - type: tile
+            entity: sensor.hoymiles_hit_reg_battery_soh
+            name: Kondycja (SOH)
+            color: green
+          - type: tile
+            entity: sensor.hoymiles_hit_reg_battery_capacity
+            name: Pojemność
+          - type: tile
+            entity: sensor.hoymiles_hit_reg_batt_max_cell_temp
+            name: Ogniwo max
+            color: deep-orange
+          - type: tile
+            entity: sensor.hoymiles_hit_reg_batt_min_cell_temp
+            name: Ogniwo min
+            color: light-blue
+          - type: tile
+            entity: sensor.hoymiles_hit_reg_bat_work_status
+            name: Stan BMS
+            grid_options:
+              columns: full
+
+      # ------------------------------------------------------------ stan i alarmy
+      - type: grid
+        cards:
+          - type: heading
+            heading: Stan i alarmy
+            icon: mdi:shield-check
+          - type: markdown
+            text_only: true
+            content: |
+              {% set f = ['battery_faults', 'dsp_pwr_faults', 'dsp_safety_faults',
+                          'arm_comm_faults', 'arm_periph_faults', 'arm_system_faults'] %}
+              {% set active = namespace(items=[]) %}
+              {% for k in f %}{% set v = states('sensor.hoymiles_hit_reg_' ~ k) %}
+              {% if v not in ['OK', 'unknown', 'unavailable'] %}{% set active.items = active.items + [v] %}{% endif %}
+              {% endfor %}
+              {% if active.items %}
+              <ha-alert alert-type="error">{{ active.items | join(', ') }}</ha-alert>
+              {% else %}
+              <ha-alert alert-type="success">Brak aktywnych alarmów</ha-alert>
+              {% endif %}
+          - type: tile
+            entity: sensor.hoymiles_hit_reg_system_workstatus
+            name: Praca systemu
+            grid_options:
+              columns: full
+          - type: tile
+            entity: sensor.hoymiles_hit_temp_heatsink
+            name: Radiator
+          - type: tile
+            entity: sensor.hoymiles_hit_efficiency
+            name: Sprawność PV→AC
+          - type: tile
+            entity: sensor.hoymiles_hit_poll_errors
+            name: Błędy odczytu
+          - type: tile
+            entity: sensor.hoymiles_hit_power_limit_pct
+            name: Limit mocy
+
+      # ------------------------------------------------------------ sterowanie
+      - type: grid
+        visibility:
+          - condition: state
+            entity: select.hoymiles_hit_set_ems_mode
+            state_not: unavailable
+        cards:
+          - type: heading
+            heading: Sterowanie
+            icon: mdi:tune-variant
+          - type: markdown
+            text_only: true
+            content: |
+              <ha-alert alert-type="warning">Zmienia ustawienia falownika.
+              Jedna zmiana naraz, wynik poniżej.</ha-alert>
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - entity: select.hoymiles_hit_set_ems_mode
+                name: Tryb EMS
+              - entity: number.hoymiles_hit_set_min_soc
+                name: Minimalny SOC
+              - entity: number.hoymiles_hit_set_max_soc
+                name: Maksymalny SOC
+              - entity: number.hoymiles_hit_set_battery_max_charge_power
+                name: Maks. moc ładowania
+              - entity: number.hoymiles_hit_set_battery_max_discharge_power
+                name: Maks. moc rozładowania
+              - entity: number.hoymiles_hit_set_soc_start_charge_from_grid
+                name: SOC startu ładowania z sieci
+              - entity: number.hoymiles_hit_set_low_soc_grid_charge_power
+                name: Moc ładowania z sieci przy niskim SOC
+              - type: section
+                label: EMS
+              - entity: number.hoymiles_hit_set_ems_self_use_soc
+                name: Self-use SOC
+              - entity: number.hoymiles_hit_set_ems_backup_soc
+                name: Backup SOC
+              - entity: number.hoymiles_hit_set_ems_force_charge_soc
+                name: Wymuszone ładowanie do SOC
+              - entity: number.hoymiles_hit_set_ems_force_discharge_soc
+                name: Wymuszone rozładowanie do SOC
+              - entity: number.hoymiles_hit_set_ems_max_charge_power
+                name: Maks. moc ładowania (EMS)
+              - entity: number.hoymiles_hit_set_ems_max_discharge_power
+                name: Maks. moc rozładowania (EMS)
+          - type: tile
+            entity: sensor.hoymiles_hit_write_result
+            name: Ostatni zapis
+            grid_options:
+              columns: full
+
+      # ------------------------------------------------------------ szczegóły
+      - type: grid
+        cards:
+          - type: heading
+            heading: Szczegóły
+            icon: mdi:sine-wave
+          - type: entities
+            title: MPPT
+            show_header_toggle: false
+            entities:
+              - entity: sensor.hoymiles_hit_pv1_power
+                name: MPPT1
+              - entity: sensor.hoymiles_hit_pv2_power
+                name: MPPT2
+              - entity: sensor.hoymiles_hit_pv3_power
+                name: MPPT3
+              - entity: sensor.hoymiles_hit_pv1_voltage
+                name: MPPT1 napięcie
+              - entity: sensor.hoymiles_hit_pv2_voltage
+                name: MPPT2 napięcie
+              - entity: sensor.hoymiles_hit_pv3_voltage
+                name: MPPT3 napięcie
+          - type: entities
+            title: Fazy
+            show_header_toggle: false
+            entities:
+              - entity: sensor.hoymiles_hit_load_l1_power
+                name: Dom L1
+              - entity: sensor.hoymiles_hit_load_l2_power
+                name: Dom L2
+              - entity: sensor.hoymiles_hit_load_l3_power
+                name: Dom L3
+              - entity: sensor.hoymiles_hit_ac_l1_voltage
+                name: Napięcie L1
+              - entity: sensor.hoymiles_hit_ac_l2_voltage
+                name: Napięcie L2
+              - entity: sensor.hoymiles_hit_ac_l3_voltage
+                name: Napięcie L3
+              - entity: sensor.hoymiles_hit_grid_frequency
+                name: Częstotliwość
+
+      # ------------------------------------------------------------ skaner
+      - type: grid
+        cards:
+          - type: heading
+            heading: Skaner rejestrów
+            icon: mdi:table-search
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - entity: text.hoymiles_hit_scan_request
+                name: Zakres (np. 3:4103-4200)
+              - entity: sensor.hoymiles_hit_scan_result
+                name: Wynik
+          - type: markdown
+            content: |
+              {% set s = states.sensor.hoymiles_hit_scan_result %}
+              {% if s and s.attributes.get('nonzero') %}
+              {% set a = s.attributes %}
+              {% set known = a.get('known', {}) %}
+              {% if a.get('unknown_nonzero') %}**Spoza mapy:** {{ a.unknown_nonzero | join(', ') }}{% endif %}
+
+              {% if a.get('unreadable') %}**Brak odpowiedzi:** {{ a.unreadable | join(', ') }}{% endif %}
+
+              | adres | wartość | hex | klucz |
+              |--:|--:|--:|:--|
+              {% for addr, v in (a.nonzero.items() | list)[:60] -%}
+              | {{ addr }} | {{ v }} | {{ '%04X' | format(v) }} | {{ known.get(addr, '❓') }} |
+              {% endfor %}
+              {% if a.nonzero | length > 60 %}… i {{ a.nonzero | length - 60 }} kolejnych (atrybut `nonzero`){% endif %}
+              {% else %}
+              Wpisz zakres powyżej i zatwierdź Enterem. Format `[fc]3|4:START[-KONIEC]`,
+              np. `3:4103-4200` (ustawienia) albo `4:0x100-0x1FF` (pomiary).
+              {% endif %}
