@@ -184,6 +184,8 @@ def decode(words, dtype, scale=1):
 
 def display(reg, value):
     """Raw decoded value -> what goes into the MQTT JSON."""
+    if value is None:
+        return None
     if reg.enum is not None:
         return reg.enum.get(value, value)
     if reg.bitmap is not None:
@@ -224,6 +226,9 @@ def build_plan(regs=CATALOG, max_regs=100, max_gap=MAX_GAP):
     return plan
 
 
+NO_DATA = 0x7FFF
+
+
 def decode_all(words, regs=CATALOG):
     """{(fc, addr): word} -> ({key: display value}, {key: raw decoded value})."""
     raw = {}
@@ -232,11 +237,14 @@ def decode_all(words, regs=CATALOG):
             continue
         fc = fc_of(r)
         ws = [words.get((fc, r.addr + i)) for i in range(WSIZE[r.dtype])]
-        if None not in ws:
-            raw[r.key] = decode(ws, r.dtype, r.scale)
+        if None in ws:
+            continue
+        # 0x7FFF in a one-word register = "no data" (e.g. BMS block with no
+        # BMS answering): publish null, HA shows "unknown" instead of 3276.7
+        raw[r.key] = None if WSIZE[r.dtype] == 1 and ws[0] == NO_DATA else decode(ws, r.dtype, r.scale)
     for r in regs:  # derived sums, from whichever components were read
         if is_synthetic(r):
-            parts = [raw[k] for k in r.source if k in raw]
+            parts = [raw[k] for k in r.source if raw.get(k) is not None]
             if parts:
                 raw[r.key] = sum(parts)
     out = {k: display(BY_KEY[k], v) for k, v in raw.items()}

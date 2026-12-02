@@ -43,7 +43,7 @@ import registers as regmap  # noqa: E402
 from hoymiles_forecast_ha import ForecastWorker, HourlyHistory  # noqa: E402
 from tariff_g13 import TariffG13, ZONE_EVENING, ZONE_MORNING, ZONE_OFFPEAK  # noqa: E402
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 
 try:
     import paho.mqtt.client as mqtt

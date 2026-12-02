@@ -118,7 +118,7 @@ def main():
     FakeStick.input.update({a: 0 for a in range(2000, 2246)})
     FakeStick.input.update({a: 0 for a in range(30000, 30030)})
     FakeStick.input.update({46: 532, 48: 0xFFFF, 49: 0xFC18, 0x3A: 4100, 0xC0: 0, 0xC1: 1500,
-                            0x9F: 77, 1910: 4242, 30020: 77})
+                            0x9F: 77, 1910: 0x7FFF, 30020: 77})
     FakeStick.holding = {a: 0 for r in (range(258, 260), range(303, 312), range(323, 325),
                                         range(3001, 3002), range(3016, 3017), range(4100, 4103),
                                         range(4300, 4307), range(6048, 6050)) for a in r}
@@ -134,6 +134,7 @@ def main():
     for _ in range(3):  # 1021-1095 and 3200-3224 are not served by this fake
         values, raw = reader.read(mb)
     assert values["battery_soc_ov"] == 77 and raw["min_soc"] == 10
+    assert values["battery_soh"] is None, values["battery_soh"]  # 0x7FFF = no data
     assert any(s[1] == 3200 for s in reader.disabled), reader.disabled
     assert not any(s[1] in (0, 1800, 4300) for s in reader.disabled)
 

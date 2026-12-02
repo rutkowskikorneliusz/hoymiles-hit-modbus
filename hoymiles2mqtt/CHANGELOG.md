@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.2 — 02.12.2026
+- Rejestr jednosłowowy z wartością `0x7FFF` (brak danych, np. blok BMS `1900+` bez odpowiadającego BMS) trafia do MQTT jako `null` — HA pokazuje „nieznany” zamiast 3276,7 °C / SOH 32767 %.
+
 ## 1.2.1 — 02.12.2026
 - `host` ustawiony na konkretne IP oznacza tylko ten adres: brak odpowiedzi to ponowna próba z rosnącym odstępem (15 s … 5 min), bez skanowania sieci. Skan zostaje tylko dla `host: auto`.
 
