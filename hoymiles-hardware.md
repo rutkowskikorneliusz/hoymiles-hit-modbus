@@ -5,7 +5,10 @@ Jak dostać się lokalnie do falownika **Hoymiles HIT-10L-G3** (hybryda 3-fazowa
 ## Co jest potrzebne
 
 - Falownik Hoymiles HIT (tu: HIT-10L-G3, firmware 10502).
-- Stick **DTS-WL-G3** (komunikacja Hoymiles) podłączony do sieci domowej — **kablem LAN** (zalecane; Wi-Fi też działa, ale jest mniej stabilne).
+- Stick **DTS-WL-G3** (komunikacja Hoymiles) podłączony do sieci domowej **kablem LAN — wymagane**: Modbus TCP (port 502) jest dostępny tylko
+  przez gniazdo Ethernet. Po Wi-Fi stick łączy się z chmurą S-Miles, ale port 502 odrzuca połączenia
+  (sprawdzone 02.12.2026; to samo opisuje `hoymiles-g3-modbus-tcp`). Wcześniejsza wersja tej notatki
+  twierdziła, że Wi-Fi też działa — nie polegaj na tym.
 - Komputer albo Home Assistant w tej samej sieci (ta sama podsieć albo routing do sticka).
 - Aplikacja **S-Miles** — tylko do porównania wartości i do konfiguracji falownika; lokalny odczyt jej nie potrzebuje.
 

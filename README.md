@@ -86,8 +86,8 @@ sticka w testach.
 **Sprzęt**
 
 - Falownik hybrydowy **Hoymiles HIT / G3** (testowany HIT-10L-G3, 3 MPPT, bateria LFP 16 kWh).
-- Stick **DTS-WL-G3** w tej samej sieci LAN co Home Assistant (Wi-Fi albo kabel).
-  Musi mieć włączony Modbus TCP na porcie 502 (domyślnie tak).
+- Stick **DTS-WL-G3** podłączony **kablem LAN** do tej samej sieci co Home Assistant —
+  **Modbus TCP działa tylko przez Ethernet, nie przez Wi-Fi** (szczegóły niżej).
 - Komputer z **Home Assistant OS** albo **Supervised** (dodatki). Raspberry Pi 4/5, NUC,
   maszyna wirtualna — wystarczy cokolwiek `aarch64` / `amd64`.
 - Najlepiej **rezerwacja DHCP** dla sticka w routerze (start bez szukania).
@@ -96,6 +96,14 @@ sticka w testach.
 
 - Dodatek **Mosquitto broker** i integracja **MQTT** w HA.
 - Nic więcej — obraz dodatku ma Pythona i `paho-mqtt`; reszta to biblioteka standardowa.
+
+> [!IMPORTANT]
+> **Stick musi być podłączony kablem LAN.** DTS-WL-G3 udostępnia Modbus TCP (port 502)
+> tylko przez gniazdo Ethernet. Po Wi-Fi stick rozmawia wyłącznie z chmurą S-Miles,
+> a port 502 odrzuca połączenia (`Connection refused`) — potwierdzone na HIT z firmware
+> 2026 i opisane przez autora `hoymiles-g3-modbus-tcp`. Nie ma routera przy falowniku?
+> Kabel ze sticka do mostka Wi-Fi→LAN: gniazdo LAN wzmacniacza (np. TP-Link RE200),
+> adaptery powerline albo mały router w trybie klienta.
 
 **Ważne:** stick obsługuje **jednego klienta Modbus naraz**. Wyłącz inne loggery,
 integracje Modbus czy skrypty, które czytają ten sam stick — inaczej oba dostaną ucięte
@@ -426,7 +434,9 @@ martwych zakresów i zachowanie przy całkowitej awarii sticka. Brak zależnośc
 
 | Objaw | Przyczyna / co zrobić |
 |---|---|
-| `could not find an inverter` | stick offline albo w innej podsieci; wpisz IP w `host`, sprawdź [`hoymiles-hardware.md`](hoymiles-hardware.md) |
+| `could not find an inverter` | stick podłączony przez Wi-Fi (Modbus działa tylko po kablu LAN), offline albo w innej podsieci; wpisz IP w `host`, sprawdź [`hoymiles-hardware.md`](hoymiles-hardware.md) |
+| `Connection refused` na porcie 502 | stick jest w sieci, ale po Wi-Fi — podłącz go kablem LAN; ewentualnie inny klient Modbus trzyma połączenie |
+| stick za wzmacniaczem Wi-Fi nie jest znajdowany po MAC | wzmacniacze (np. TP-Link RE) podmieniają prefiks MAC (`48:4D:25:…` → `6A:FF:7B:…`); wyszukiwanie po porcie 502 i S/N dalej działa, najpewniej wpisać IP w `host` |
 | `truncated reply`, `reply out of step` | drugi klient Modbus czyta ten sam stick — wyłącz go |
 | `FC4 3200-3224: 3 failures in a row, skipping` | ten blok nie istnieje na Twoim falowniku (np. brak ładowarki EV) — to tylko informacja |
 | encje katalogu `Niedostępne` | są wyłączone domyślnie albo ich zakres został pominięty (log wyżej) |

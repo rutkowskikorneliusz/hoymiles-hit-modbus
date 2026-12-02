@@ -30,6 +30,11 @@ Pełna dokumentacja i źródła: [README](https://github.com/rutkowskikorneliusz
 
 ## Ważne, zanim zaczniesz
 
+**Stick DTS-WL-G3 musi być podłączony kablem LAN.** Modbus TCP (port 502) działa tylko
+przez gniazdo Ethernet; po Wi-Fi port jest zamknięty i dodatek falownika nie znajdzie.
+Bez routera przy falowniku: kabel do gniazda LAN wzmacniacza Wi-Fi, powerline albo mały router
+w trybie klienta.
+
 **Stick obsługuje jednego klienta Modbus.** Jeśli falownik czyta już coś innego
 (logger, monitor, S-Miles Toolkit), wyłącz to przed startem dodatku — inaczej oba
 procesy dostaną ucięte odpowiedzi.
@@ -261,6 +266,7 @@ docker run -d --name hoymiles2mqtt --restart unless-stopped --network host \
 | --- | --- |
 | `Brak brokera MQTT` w dzienniku | dodatek Mosquitto nie działa albo nie jest zainstalowany |
 | encje `niedostępne`, w dzienniku `timeout (fc=4 ...)` | drugi klient Modbus (logger, S-Miles Toolkit, monitor w terminalu) — zostaw jeden; albo stick po restarcie: odczekaj 2 min |
+| `Connection refused` na 502 / `could not find an inverter` przy sticku na Wi-Fi | Modbus działa tylko po kablu LAN — podłącz stick kablem |
 | `could not find an inverter with serial ...` | stick offline lub w innej podsieci niż HA; w opcjach wpisz `host` na sztywno i zrób rezerwację DHCP |
 | encje są, ale bez wartości | *Nasłuchuj tematu* `hoymiles/state` — jeśli JSON przychodzi, przeładuj integrację MQTT |
 | liczniki kWh skoczyły / chcesz wyzerować | zatrzymaj dodatek, usuń `/data/hoymiles2mqtt_energy.json` (przez SSH: `ls /mnt/data/supervisor/addons/data/local_hoymiles2mqtt/`), uruchom; w Energy Dashboard HA ignoruje spadek licznika (`total_increasing`) |
